@@ -40,7 +40,7 @@ footer{color:var(--m);font-size:14px;margin-top:56px;border-top:1px solid var(--
   <h1>Arbiter: <em>CI for LLM agents</em></h1>
   <p class="lead">Unit tests can't tell you whether your agent booked the wrong slot, leaked a phone number or invented a price. Arbiter drives your agent through realistic conversations, checks every turn, attacks it, and fails the build when behaviour regresses.</p>
   <div class="btns">
-    <a class="btn primary" href="report/report.html">Open the latest live report →</a>
+    <a class="btn primary" id="report-btn" href="report/report.html">Open the latest live report →</a>
     <a class="btn" href="https://github.com/dakshpathak/arbiter">View on GitHub</a>
   </div>
 
@@ -97,6 +97,9 @@ fetch("report/results.json").then(r => r.ok ? r.json() : Promise.reject()).then(
   document.getElementById("s-when").textContent = (d.started_at || "").slice(0, 10);
 }).catch(() => {
   document.getElementById("s-note").textContent = "The first live run hasn't published yet. The report appears here after the next scheduled run.";
+  const b = document.getElementById("report-btn");
+  b.textContent = "See a sample report →";
+  b.href = "https://github.com/dakshpathak/arbiter/blob/main/docs/report.png";
 });
 </script>
 </body>
