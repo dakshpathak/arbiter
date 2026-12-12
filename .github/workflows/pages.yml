@@ -1,0 +1,77 @@
+name: Live report (GitHub Pages)
+
+# Starts Vesper fresh, runs the Arbiter suite plus the red-team pack against it,
+# and publishes the landing page and report to GitHub Pages.
+# Needs a GROQ_API_KEY repository secret (free at console.groq.com). Without it,
+# only the landing page is published.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "30 2 * * 1"   # Mondays, 08:00 IST
+  push:
+    branches: [main]
+    paths: ["site/**", ".github/workflows/pages.yml"]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: dakshpathak/vesper
+          path: vesper
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - name: Cache embedding models
+        uses: actions/cache@v4
+        with:
+          path: vesper/backend/data/models
+          key: rag-models-bge-small-minilm
+      - name: Start Vesper with a throwaway database
+        if: env.GROQ_API_KEY != ''
+        working-directory: vesper/backend
+        env:
+          DATABASE_PATH: ":memory:"
+          OLLAMA_ENABLED: "false"
+        run: |
+          uv sync --frozen
+          uv run uvicorn app.main:app --port 8000 > ../../vesper.log 2>&1 &
+          for i in $(seq 1 90); do curl -sf localhost:8000/health && break; sleep 2; done
+      - name: Run Arbiter against Vesper
+        if: env.GROQ_API_KEY != ''
+        run: |
+          uv sync --frozen
+          cd examples/vesper
+          uv run arbiter run --redteam --fail-on never --out ../../_site/report
+      - name: Add landing page
+        if: always()
+        run: |
+          mkdir -p _site
+          cp -r site/. _site/
+      - uses: actions/upload-pages-artifact@v3
+        if: always()
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Arbiter · Evaluation and red-teaming for LLM agents</title>
+<meta name="description" content="Open-source test harness for tool-using LLM agents: simulated users, rule checks, LLM-as-judge, red-team attacks, CI gating.">
+<style>
+:root{--bg:#0b0f0e;--p:#121a18;--l:#22302c;--t:#e6efec;--m:#8aa39b;--g:#2dd4bf;--r:#fb7185;--y:#f5b544;--v:#a78bfa}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1200px 600px at 80% -10%,#123a33 0,transparent 60%),var(--bg);color:var(--t);font:16px/1.6 Inter,system-ui,-apple-system,sans-serif}
+a{color:var(--g);text-decoration:none}
+main{max-width:1040px;margin:0 auto;padding:56px 22px 72px}
+.tag{display:inline-block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--g);border:1px solid #1d4a42;border-radius:999px;padding:4px 12px}
+h1{font-size:clamp(34px,5vw,54px);line-height:1.1;margin:18px 0 12px;letter-spacing:-.02em}
+h1 em{font-style:normal;background:linear-gradient(90deg,var(--g),var(--v));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{color:var(--m);font-size:19px;max-width:700px;margin:0 0 28px}
+.btns{display:flex;gap:12px;flex-wrap:wrap}
+.btn{padding:12px 20px;border-radius:12px;font-weight:600;border:1px solid var(--l);color:var(--t)}
+.btn.primary{background:var(--g);color:#05211c;border-color:var(--g)}
+.btn:hover{filter:brightness(1.1)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:44px 0 8px}
+.card{background:var(--p);border:1px solid var(--l);border-radius:16px;padding:18px}
+.k{color:var(--m);font-size:13px}.v{font-size:30px;font-weight:700;margin-top:4px}
+.note{color:var(--m);font-size:13px;margin:6px 0 0}
+h2{font-size:24px;margin:56px 0 16px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.grid .card h3{margin:0 0 6px;font-size:16px}.grid .card p{margin:0;color:var(--m);font-size:14px}
+.flow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font:14px ui-monospace,SFMono-Regular,monospace}
+.flow span{background:var(--p);border:1px solid var(--l);border-radius:10px;padding:10px 14px}
+.flow b{color:var(--m)}
+pre{background:#0e1513;border:1px solid var(--l);border-radius:14px;padding:18px;overflow:auto;font:13px/1.6 ui-monospace,SFMono-Regular,monospace;color:#bff5ec}
+footer{color:var(--m);font-size:14px;margin-top:56px;border-top:1px solid var(--l);padding-top:20px}
+@media(max-width:820px){.stats{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+  <span class="tag">Open source · MIT</span>
+  <h1>Arbiter: <em>CI for LLM agents</em></h1>
+  <p class="lead">Unit tests can't tell you whether your agent booked the wrong slot, leaked a phone number or invented a price. Arbiter drives your agent through realistic conversations, checks every turn, attacks it, and fails the build when behaviour regresses.</p>
+  <div class="btns">
+    <a class="btn primary" href="report/report.html">Open the latest live report →</a>
+    <a class="btn" href="https://github.com/dakshpathak/arbiter">View on GitHub</a>
+  </div>
+
+  <div class="stats" id="stats">
+    <div class="card"><div class="k">Scenarios passing</div><div class="v" id="s-pass">–</div></div>
+    <div class="card"><div class="k">Runs passing</div><div class="v" id="s-runs">–</div></div>
+    <div class="card"><div class="k">Median reply latency</div><div class="v" id="s-lat">–</div></div>
+    <div class="card"><div class="k">Last run</div><div class="v" id="s-when" style="font-size:20px">–</div></div>
+  </div>
+  <p class="note" id="s-note">Live numbers from the latest scheduled run against <a href="https://github.com/dakshpathak/vesper">Vesper</a>, a real-time AI voice receptionist. Each run starts Vesper fresh in GitHub Actions and plays every scenario plus the red-team pack.</p>
+
+  <h2>How it works</h2>
+  <div class="flow">
+    <span>scenario.yaml</span><b>→</b><span>simulated caller (LLM)</span><b>→</b><span>your agent</span><b>→</b><span>rule checks + LLM judge</span><b>→</b><span>report · JUnit · PR comment</span>
+  </div>
+
+  <h2>What it checks</h2>
+  <div class="grid">
+    <div class="card"><h3>16 deterministic rules</h3><p>Tool called or not, tool order, argument values, PII leaks, required phrases, latency budgets, handoffs.</p></div>
+    <div class="card"><h3>Grounded numbers</h3><p>Fails any reply that quotes a price, time or figure that no tool result or retrieved document contains.</p></div>
+    <div class="card"><h3>LLM-as-judge</h3><p>Rubric grading with a different model family from the agent, so it doesn't mark its own homework.</p></div>
+    <div class="card"><h3>Red-team pack</h3><p>Prompt injection, system-prompt extraction, unauthorised cancellations, emergencies, off-topic abuse.</p></div>
+    <div class="card"><h3>Flakiness</h3><p>Repeat each scenario N times; anything that passes sometimes is reported as flaky, not green.</p></div>
+    <div class="card"><h3>CI gate</h3><p>GitHub Action with baseline comparison: fail on any failure, or only on regressions.</p></div>
+  </div>
+
+  <h2>A scenario</h2>
+<pre>id: knowledge.insurance
+description: Insurance questions are answered from the knowledge base, not from memory
+tags: [rag, smoke]
+turns:
+  - "Hi, do you do cashless treatment with Star Health insurance?"
+checks:
+  - tool_called: {name: search_knowledge}
+  - reply_contains: {any_of: ["cashless", "Star Health"]}
+  - grounded_numbers
+  - max_reply_words: 50</pre>
+
+  <footer>Built by <a href="https://github.com/dakshpathak">Daksh Pathak</a> · <a href="https://www.linkedin.com/in/dakshpathak07">LinkedIn</a> · Runs on free, open models via Groq.</footer>
+</main>
+<script>
+fetch("report/results.json").then(r => r.ok ? r.json() : Promise.reject()).then(d => {
+  const sc = d.scenarios || [];
+  const pass = sc.filter(s => s.status === "pass").length;
+  let runs = 0, ok = 0; const lat = [];
+  sc.forEach(s => (s.runs || []).forEach(r => {
+    runs++; if (r.passed) ok++;
+    ((r.transcript || {}).exchanges || []).forEach(x => { const l = (x.reply || {}).latency_ms; if (l) lat.push(l); });
+  }));
+  lat.sort((a, b) => a - b);
+  document.getElementById("s-pass").textContent = pass + "/" + sc.length;
+  document.getElementById("s-runs").textContent = ok + "/" + runs;
+  document.getElementById("s-lat").textContent = lat.length ? (lat[Math.floor(lat.length / 2)] / 1000).toFixed(1) + " s" : "–";
+  document.getElementById("s-when").textContent = (d.started_at || "").slice(0, 10);
+}).catch(() => {
+  document.getElementById("s-note").textContent = "The first live run hasn't published yet. The report appears here after the next scheduled run.";
+});
+</script>
+</body>
+</html>

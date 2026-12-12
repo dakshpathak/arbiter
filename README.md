@@ -8,6 +8,8 @@ You describe conversations in YAML and say what must be true. Arbiter plays them
 
 *Sample report from a run against Vesper with a stand-in model and judge.*
 
+**Live report:** [dakshpathak.github.io/arbiter](https://dakshpathak.github.io/arbiter) is rebuilt every week by a GitHub Action that starts [Vesper](https://github.com/dakshpathak/vesper), runs every scenario plus the red-team pack against it, and publishes the result.
+
 ## Why
 
 A demo working once proves nothing about an agent. Real problems:
