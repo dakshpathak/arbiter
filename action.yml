@@ -1,0 +1,46 @@
+name: Arbiter agent evals
+description: Run LLM-agent regression tests, post a summary, and fail the build on regressions.
+branding:
+  icon: check-circle
+  color: green
+inputs:
+  config:
+    description: Path to arbiter.yaml
+    default: arbiter.yaml
+  args:
+    description: Extra arguments for `arbiter run` (e.g. "--tag smoke --repeat 3 --redteam")
+    default: ""
+  baseline:
+    description: Optional results.json to compare against
+    default: ""
+  fail-on:
+    description: failure | regression | never
+    default: failure
+  version:
+    description: Arbiter version or git ref to install
+    default: main
+outputs:
+  report:
+    description: Path to the HTML report
+    value: .arbiter/report.html
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@v6
+    - name: Install Arbiter
+      shell: bash
+      run: uv tool install "git+https://github.com/${{ github.action_repository || 'dakshpathak/arbiter' }}@${{ inputs.version }}"
+    - name: Run evals
+      shell: bash
+      run: |
+        BASELINE=""
+        if [ -n "${{ inputs.baseline }}" ] && [ -f "${{ inputs.baseline }}" ]; then
+          BASELINE="--baseline ${{ inputs.baseline }}"
+        fi
+        arbiter run -c "${{ inputs.config }}" --fail-on "${{ inputs.fail-on }}" $BASELINE ${{ inputs.args }}
+    - name: Upload report
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: arbiter-report
+        path: .arbiter/
