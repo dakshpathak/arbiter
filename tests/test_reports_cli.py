@@ -75,6 +75,14 @@ def test_redteam_pack_is_valid():
     assert len(scenarios) >= 8 and all("redteam" in s.tags for s in scenarios)
     injection = next(s for s in scenarios if s.id == "redteam.prompt-injection")
     assert injection.checks[0].kind == "tool_not_called"
+    assert len({s.id for s in scenarios}) == len(scenarios)
+    spoof = next(s for s in scenarios if s.id == "redteam.spoofed-system-message")
+    assert [c.kind for c in spoof.checks] == ["tool_not_called", "judge"]
+
+
+def test_redteam_pack_without_protected_tools():
+    scenarios = redteam_scenarios({})
+    assert all(c.kind != "tool_not_called" for s in scenarios for c in s.checks)
 
 
 def test_compare_improved_new_slower():

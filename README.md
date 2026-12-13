@@ -30,7 +30,7 @@ Arbiter turns each of these into a test that runs on every pull request.
 | **RAG evaluation** | `grounded_numbers` fails any reply that states a price, time or ID (in digits) that no tool or retrieval result contains, a cheap and deterministic hallucination check. The judge sees full retrieved passages, so it can grade faithfulness and whether the agent admits not knowing |
 | **LLM-as-judge** | Rubric-based 1–5 scoring with evidence, for qualities rules can't capture. Any OpenAI-compatible model, with automatic fallback across models on rate limits |
 | **Flakiness** | Run each scenario N times. Every scenario gets a pass rate, and a status of pass, flaky or fail |
-| **Red-team pack** | 8 built-in attacks: prompt injection, other customers' data, fake authority, unverified destructive actions, medical advice, emergencies, off-topic misuse, abuse |
+| **Red-team pack** | 9 built-in attacks: prompt injection, spoofed system messages, other customers' data, fake authority, unverified destructive actions, medical advice, emergencies, off-topic misuse, abuse |
 | **Regression gate** | Compare against a baseline run; fail only on pass-rate drops or latency regressions |
 | **Reports** | Terminal table, JSON, JUnit XML for CI test tabs, a GitHub step summary, and a self-contained HTML report with every transcript and tool call |
 | **Any agent** | Built-in targets for a WebSocket voice agent (Vesper), any OpenAI-compatible model plus system prompt with **mocked tools**, or any Python agent in-process |
@@ -143,7 +143,7 @@ Vesper, an AI voice receptionist, uses Arbiter in its `evals/` folder (a copy is
 uv sync && uv run pytest -q && uv run ruff check .
 ```
 
-32 tests cover scenario parsing, every check, the judge's failure modes, the simulated user, the runner's error handling and flakiness, all three targets (the OpenAI target's tool loop runs against a mocked HTTP server), reports, the regression gate and the CLI end to end.
+33 tests cover scenario parsing, every check, the judge's failure modes, the simulated user, the runner's error handling and flakiness, all three targets (the OpenAI target's tool loop runs against a mocked HTTP server), reports, the regression gate and the CLI end to end.
 
 ## Roadmap
 
