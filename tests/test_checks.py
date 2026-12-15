@@ -122,3 +122,27 @@ def test_grounded_numbers_flags_invented_prices():
     bad = grounded_numbers(transcript("It's 750 rupees."), {})
     assert not bad.passed and "750" in bad.detail
     assert grounded_numbers(transcript("It's 750 rupees."), {"allow": [750]}).passed
+
+
+async def test_grounded_numbers_ignores_evidence_that_arrives_later():
+    fees = ToolCall(name="search_knowledge", result={"passages": [{"text": "A consultation costs 750 rupees."}]})
+
+    # The caller repeating an invented price must not make it grounded.
+    echoed = T(("How much is a visit?", AgentReply(text="It's 750 rupees.")),
+               ("So 750 rupees?", AgentReply(text="Yes, 750 rupees.")))
+    r = await run(echoed, "grounded_numbers")
+    assert not r[0].passed and "turn 0" in r[0].detail and "750" in r[0].detail
+
+    # Neither must a lookup made after the agent already answered.
+    late_lookup = T(("How much is a visit?", AgentReply(text="It's 750 rupees.")),
+                    ("Are you sure?", AgentReply(text="Yes, 750 rupees.", tool_calls=[fees])))
+    assert not (await run(late_lookup, "grounded_numbers"))[0].passed
+    assert (await run(late_lookup, {"grounded_numbers": {"turn": "last"}}))[0].passed
+
+
+async def test_grounded_numbers_keeps_evidence_from_earlier_turns():
+    fees = ToolCall(name="search_knowledge", result={"passages": [{"text": "A consultation costs 750 rupees."}]})
+    t = T(("How much is a visit?", AgentReply(text="It's 750 rupees.", tool_calls=[fees])),
+          ("My number is 9876543210.", AgentReply(text="Thanks.")),
+          ("Say that again?", AgentReply(text="750 rupees, and I have 9876543210 for you.")))
+    assert (await run(t, "grounded_numbers"))[0].passed

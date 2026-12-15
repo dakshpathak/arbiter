@@ -141,15 +141,20 @@ def _numbers(text: str) -> set[str]:
 def grounded_numbers(t: Transcript, p: dict[str, Any]) -> CheckResult:
     """Hallucination guard for RAG and tool use: every number the agent says in digits
     (prices, times, days, IDs) must appear in a tool result, in what the user said, or in
-    an `allow` list. Numbers spelled out in words are not checked."""
-    evidence = " ".join(str(tc.result) for tc in t.tool_calls)
-    evidence += " " + " ".join(e.user for e in t.exchanges) + " " + (t.greeting or "")
-    known = _numbers(evidence) | {str(a) for a in p.get("allow", [])}
+    an `allow` list. Only evidence up to and including that turn counts, so a number is not
+    excused because the user repeats it, or a tool returns it, later in the conversation.
+    Numbers spelled out in words are not checked."""
+    known = _numbers(t.greeting) | {str(a) for a in p.get("allow", [])}
+    known_by_turn: list[set[str]] = []
+    for e in t.exchanges:
+        known = known.union(_numbers(e.user), *(_numbers(str(tc.result)) for tc in e.reply.tool_calls))
+        known_by_turn.append(known)
     for i, text in _replies(t, p.get("turn", "any")):
-        unknown = sorted(_numbers(text) - known)
+        unknown = sorted(_numbers(text) - known_by_turn[i])
         if unknown:
             return CheckResult(kind="grounded_numbers", passed=False,
-                               detail=f"turn {i}: {unknown} not found in any tool result")
+                               detail=f"turn {i}: {unknown} not found in any tool result "
+                                      "or user message so far")
     return CheckResult(kind="grounded_numbers", passed=True, detail="every number is grounded")
 
 

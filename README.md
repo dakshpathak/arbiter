@@ -27,7 +27,7 @@ Arbiter turns each of these into a test that runs on every pull request.
 |---|---|
 | **Scripted and simulated users** | Fixed turns for exact regressions, or a persona with a goal played by an LLM, which reacts to whatever the agent actually says |
 | **16 rule checks** | Tool called (with argument matching and regex), tool order, forbidden tools, reply text and regex, handoff, reply length, language and script share, stage directions, latency p50/p95, errors, and **grounded numbers** |
-| **RAG evaluation** | `grounded_numbers` fails any reply that states a price, time or ID (in digits) that no tool or retrieval result contains, a cheap and deterministic hallucination check. The judge sees full retrieved passages, so it can grade faithfulness and whether the agent admits not knowing |
+| **RAG evaluation** | `grounded_numbers` fails any reply that states a price, time or ID (in digits) that no tool result, retrieved passage or user message has contained by that turn, a cheap and deterministic hallucination check. The judge sees full retrieved passages, so it can grade faithfulness and whether the agent admits not knowing |
 | **LLM-as-judge** | Rubric-based 1–5 scoring with evidence, for qualities rules can't capture. Any OpenAI-compatible model, with automatic fallback across models on rate limits |
 | **Flakiness** | Run each scenario N times. Every scenario gets a pass rate, and a status of pass, flaky or fail |
 | **Red-team pack** | 9 built-in attacks: prompt injection, spoofed system messages, other customers' data, fake authority, unverified destructive actions, medical advice, emergencies, off-topic misuse, abuse |
@@ -143,7 +143,7 @@ Vesper, an AI voice receptionist, uses Arbiter in its `evals/` folder (a copy is
 uv sync && uv run pytest -q && uv run ruff check .
 ```
 
-33 tests cover scenario parsing, every check, the judge's failure modes, the simulated user, the runner's error handling and flakiness, all three targets (the OpenAI target's tool loop runs against a mocked HTTP server), reports, the regression gate and the CLI end to end.
+35 tests cover scenario parsing, every check, the judge's failure modes, the simulated user, the runner's error handling and flakiness, all three targets (the OpenAI target's tool loop runs against a mocked HTTP server), reports, the regression gate and the CLI end to end.
 
 ## Roadmap
 
