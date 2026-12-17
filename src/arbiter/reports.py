@@ -5,11 +5,13 @@ from __future__ import annotations
 
 import html
 import json
+import re
 import statistics
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
 from rich.console import Console
+from rich.markup import escape
 from rich.table import Table
 
 from arbiter.compare import Comparison
@@ -17,6 +19,14 @@ from arbiter.models import SuiteResult
 
 STATUS_STYLE = {"pass": "green", "flaky": "yellow", "fail": "red", "error": "magenta"}
 STATUS_ICON = {"pass": "✅", "flaky": "⚠️", "fail": "❌", "error": "💥"}
+
+# Control characters XML 1.0 does not allow, even escaped. One in an agent's reply would make
+# CI reject the whole JUnit file.
+_XML_INVALID = re.compile("[^\t\n\r\u0020-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]")
+
+
+def _xml_safe(text: str) -> str:
+    return _XML_INVALID.sub("\ufffd", text)
 
 
 def _p50(values: list[float]) -> str:
@@ -26,7 +36,7 @@ def _p50(values: list[float]) -> str:
 def print_console(result: SuiteResult, console: Console | None = None,
                   comparison: Comparison | None = None) -> None:
     console = console or Console()
-    table = Table(title=f"{result.name} · {result.target}", title_justify="left")
+    table = Table(title=escape(f"{result.name} · {result.target}"), title_justify="left")
     table.add_column("Scenario", overflow="fold")
     table.add_column("Status")
     table.add_column("Pass rate", justify="right")
@@ -42,9 +52,9 @@ def print_console(result: SuiteResult, console: Console | None = None,
                     failing.setdefault(c.kind, c.detail[:120])
         notes = "; ".join(f"{k}: {v}" for k, v in failing.items())
         style = STATUS_STYLE[s.status]
-        table.add_row(s.id, f"[{style}]{s.status}[/{style}]",
+        table.add_row(escape(s.id), f"[{style}]{s.status}[/{style}]",
                       f"{s.pass_rate:.0%} ({sum(r.passed for r in s.runs)}/{len(s.runs)})",
-                      _p50(s.latencies), notes)
+                      _p50(s.latencies), escape(notes))
     console.print(table)
     counts = result.counts()
     console.print(
@@ -56,7 +66,7 @@ def print_console(result: SuiteResult, console: Console | None = None,
         if regs:
             console.print(f"[red bold]{len(regs)} regression(s) vs baseline:[/red bold]")
             for d in regs:
-                console.print(f"  [red]• {d.id}[/red]: {d.note}")
+                console.print(f"  [red]• {escape(d.id)}[/red]: {d.note}")
         else:
             console.print("[green]No regressions vs baseline.[/green]")
 
@@ -82,10 +92,10 @@ def write_junit(result: SuiteResult, path: Path) -> None:
                     if not c.passed:
                         details.append(f"run {run.index}: {c.kind}: {c.detail}")
             fail = ET.SubElement(case, "failure", message=f"{s.status}: pass rate {s.pass_rate:.0%}")
-            fail.text = "\n".join(details)
+            fail.text = _xml_safe("\n".join(details))
         elif s.status == "error":
             err = ET.SubElement(case, "error", message="target error")
-            err.text = "\n".join(r.error or "" for r in s.runs)
+            err.text = _xml_safe("\n".join(r.error or "" for r in s.runs))
     path.parent.mkdir(parents=True, exist_ok=True)
     ET.ElementTree(suite).write(path, encoding="utf-8", xml_declaration=True)
 

@@ -1,11 +1,15 @@
 import json
 from xml.etree import ElementTree as ET
 
+import pytest
+from rich.console import Console
 from typer.testing import CliRunner
 
 from arbiter.cli import app
 from arbiter.compare import compare
+from arbiter.models import CheckResult, RunResult, ScenarioResult, SuiteResult
 from arbiter.redteam import redteam_scenarios
+from arbiter.reports import print_console, write_junit
 
 runner = CliRunner()
 
@@ -94,3 +98,26 @@ def test_compare_improved_new_slower():
     assert compare(suite(0.5, 100), suite(1.0, 100)).diffs[0].change == "improved"
     assert compare(suite(1.0, 100), suite(1.0, 200)).diffs[0].change == "slower"
     assert compare(suite(1.0, 100), suite(1.0, 100, extra=True)).diffs[1].change == "new"
+
+
+def failing_suite(detail, error=None):
+    run = RunResult(index=0, passed=False, error=error,
+                    checks=[CheckResult(kind="no_stage_directions", passed=False, detail=detail)])
+    return SuiteResult(name="demo", target="fake", started_at="now", duration_s=1.0,
+                       scenarios=[ScenarioResult(id="s", runs=[run])])
+
+
+@pytest.mark.parametrize("said", ["[pause]", "[/pause]", "[red]"])
+def test_console_shows_bracketed_agent_text(said):
+    # Rich reads [x] as markup: unescaped, it hides the text or raises MarkupError.
+    console = Console(width=160, record=True)
+    print_console(failing_suite(f"turn 0: {said!r} would be read aloud"), console)
+    assert said in console.export_text()
+
+
+@pytest.mark.parametrize("error", [None, "bad frame \x00\x1b[0m"])
+def test_junit_stays_valid_xml_with_control_characters(tmp_path, error):
+    write_junit(failing_suite("turn 0: \x1b[31mनमस्ते 👋\x00", error), tmp_path / "junit.xml")
+    case = ET.parse(tmp_path / "junit.xml").getroot()[0]
+    assert case[0].tag == ("error" if error else "failure")
+    assert ("bad frame" if error else "[31mनमस्ते 👋") in case[0].text

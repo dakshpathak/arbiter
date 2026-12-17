@@ -11,6 +11,7 @@ from typing import Annotated
 
 import typer
 from rich.console import Console
+from rich.markup import escape
 
 from arbiter import __version__
 from arbiter.checks import available_checks
@@ -67,7 +68,7 @@ def run(
         sim_cfg = suite.simulator_config
         simulator = OpenAICompatChat(sim_cfg) if sim_cfg and sim_cfg is not suite.judge else judge
     except (ConfigError, TargetError, LLMError) as exc:
-        console.print(f"[red]Error:[/red] {exc}")
+        console.print(f"[red]Error:[/red] {escape(str(exc))}")
         raise typer.Exit(2) from exc
 
     runs_total = sum((s.repeat or repeat or suite.repeat) for s in scenarios)
@@ -79,8 +80,8 @@ def run(
         nonlocal done
         done += 1
         mark = "[green]✓[/green]" if run_result.passed else "[red]✗[/red]"
-        console.print(f"  {mark} [{done}/{runs_total}] {scenario.id} #{run_result.index + 1}"
-                      + (f" [dim]{run_result.error}[/dim]" if run_result.error else ""))
+        console.print(f"  {mark} [{done}/{runs_total}] {escape(scenario.id)} #{run_result.index + 1}"
+                      + (f" [dim]{escape(run_result.error)}[/dim]" if run_result.error else ""))
 
     async def go() -> SuiteResult:
         try:
@@ -117,7 +118,7 @@ def diff(baseline: Path, current: Path,
         color = {"regressed": "red", "slower": "yellow", "improved": "green", "new": "cyan",
                  "removed": "dim"}.get(d.change)
         label = f"[{color}]{d.change}[/{color}]" if color else d.change
-        console.print(f"{label:>22}  {d.id}  {d.note}")
+        console.print(f"{label:>22}  {escape(d.id)}  {d.note}")
     raise typer.Exit(1 if result.regressions else 0)
 
 
