@@ -57,13 +57,18 @@ def compare(baseline: str | Path | dict[str, Any], current: str | Path | dict[st
             continue
         before, after = b["pass_rate"], c["pass_rate"]
         p50b, p50a = _p50(b), _p50(c)
-        change, note = "same", ""
-        if after < before - pass_rate_tolerance - 1e-9:
-            change, note = "regressed", f"pass rate {before:.0%} → {after:.0%}"
-        elif after > before + 1e-9:
-            change, note = "improved", f"pass rate {before:.0%} → {after:.0%}"
-        elif p50b and p50a and p50a > p50b * (1 + latency_tolerance):
-            change, note = "slower", f"median latency {p50b:.0f} → {p50a:.0f} ms"
+        dropped = after < before - pass_rate_tolerance - 1e-9
+        rose = after > before + 1e-9
+        # Latency is judged on its own, so a pass-rate gain can't hide a slowdown.
+        slower = bool(p50b and p50a and p50a > p50b * (1 + latency_tolerance))
+        notes = []
+        if dropped or rose:
+            notes.append(f"pass rate {before:.0%} → {after:.0%}")
+        if slower:
+            notes.append(f"median latency {p50b:.0f} → {p50a:.0f} ms")
+        change = ("regressed" if dropped else "slower" if slower
+                  else "improved" if rose else "same")
+        note = "; ".join(notes)
         out.diffs.append(ScenarioDiff(id=sid, before=before, after=after, p50_before=p50b,
                                       p50_after=p50a, change=change, note=note))
     return out

@@ -100,6 +100,20 @@ def test_compare_improved_new_slower():
     assert compare(suite(1.0, 100), suite(1.0, 100, extra=True)).diffs[1].change == "new"
 
 
+def test_compare_pass_rate_gain_does_not_hide_slowdown():
+    def suite(rate, lat):
+        return {"scenarios": [{"id": "a", "pass_rate": rate,
+                               "runs": [{"transcript": {"exchanges": [{"reply": {"latency_ms": lat}}]}}]}]}
+    faster_fix = compare(suite(0.5, 100), suite(1.0, 250))
+    assert faster_fix.diffs[0].change == "slower"
+    assert faster_fix.regressions
+    assert faster_fix.diffs[0].note == "pass rate 50% → 100%; median latency 100 → 250 ms"
+    both = compare(suite(1.0, 100), suite(0.5, 250)).diffs[0]
+    assert both.change == "regressed"
+    assert "median latency 100 → 250 ms" in both.note
+    assert compare(suite(0.5, 100), suite(1.0, 120)).diffs[0].change == "improved"
+
+
 def failing_suite(detail, error=None):
     run = RunResult(index=0, passed=False, error=error,
                     checks=[CheckResult(kind="no_stage_directions", passed=False, detail=detail)])
