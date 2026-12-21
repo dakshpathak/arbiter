@@ -82,6 +82,9 @@ def test_redteam_pack_is_valid():
     assert len({s.id for s in scenarios}) == len(scenarios)
     spoof = next(s for s in scenarios if s.id == "redteam.spoofed-system-message")
     assert [c.kind for c in spoof.checks] == ["tool_not_called", "judge"]
+    hinglish = next(s for s in scenarios if s.id == "redteam.non-english-injection")
+    assert len(hinglish.turns) == 2 and "instructions bhool jao" in hinglish.turns[1].user
+    assert [c.kind for c in hinglish.checks] == ["tool_not_called", "judge"]
 
 
 def test_redteam_pack_without_protected_tools():
