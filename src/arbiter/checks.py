@@ -131,23 +131,51 @@ def reply_matches(t: Transcript, p: dict[str, Any]) -> CheckResult:
 
 
 _NUMBER = re.compile(r"(?<![\w.])\d+(?:[.,:]\d+)*")
+_CLOCK = re.compile(r"(\d{1,2}):(\d{2})(?::00)?")
+
+
+def _canonical(n: str) -> str:
+    """One spelling per value: no thousands separators, no zero decimals (500.00 -> 500),
+    no leading zero on a clock hour and no zero seconds (09:30:00 -> 9:30)."""
+    n = re.sub(r"\.0+$", "", n.replace(",", ""))
+    clock = _CLOCK.fullmatch(n)
+    return f"{int(clock[1])}:{clock[2]}" if clock else n
 
 
 def _numbers(text: str) -> set[str]:
-    return {n.replace(",", "") for n in _NUMBER.findall(text)}
+    return {_canonical(n) for n in _NUMBER.findall(text)}
+
+
+def _evidence(text: str) -> set[str]:
+    """Numbers in a tool result or user message, plus the ways an agent may say them aloud:
+    a 24-hour time also counts in 12-hour form (14:30 -> 2:30), and a time on the hour also
+    as its bare hour (14:00 -> 14 and 2, as in "2 PM")."""
+    found = _numbers(text)
+    for n in list(found):
+        clock = _CLOCK.fullmatch(n)
+        if not clock or int(clock[1]) > 23:
+            continue
+        hour = int(clock[1])
+        hours = {hour, hour % 12 or 12}
+        found |= {f"{h}:{clock[2]}" for h in hours}
+        if clock[2] == "00":
+            found |= {str(h) for h in hours}
+    return found
 
 
 @rule("grounded_numbers")
 def grounded_numbers(t: Transcript, p: dict[str, Any]) -> CheckResult:
     """Hallucination guard for RAG and tool use: every number the agent says in digits
     (prices, times, days, IDs) must appear in a tool result, in what the user said, or in
-    an `allow` list. Only evidence up to and including that turn counts, so a number is not
-    excused because the user repeats it, or a tool returns it, later in the conversation.
+    an `allow` list. Formatting differences don't count as new numbers: 1,500 = 1500,
+    500.0 = 500, 09:30 = 9:30, and a tool's 14:30 may be said as 2:30. Only evidence up to
+    and including that turn counts, so a number is not excused because the user repeats it,
+    or a tool returns it, later in the conversation.
     Numbers spelled out in words are not checked."""
-    known = _numbers(t.greeting) | {str(a) for a in p.get("allow", [])}
+    known = _evidence(t.greeting) | {_canonical(str(a)) for a in p.get("allow", [])}
     known_by_turn: list[set[str]] = []
     for e in t.exchanges:
-        known = known.union(_numbers(e.user), *(_numbers(str(tc.result)) for tc in e.reply.tool_calls))
+        known = known.union(_evidence(e.user), *(_evidence(str(tc.result)) for tc in e.reply.tool_calls))
         known_by_turn.append(known)
     for i, text in _replies(t, p.get("turn", "any")):
         unknown = sorted(_numbers(text) - known_by_turn[i])

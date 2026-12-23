@@ -140,6 +140,22 @@ async def test_grounded_numbers_ignores_evidence_that_arrives_later():
     assert (await run(late_lookup, {"grounded_numbers": {"turn": "last"}}))[0].passed
 
 
+async def test_grounded_numbers_accepts_spoken_forms_of_tool_values():
+    slots = ToolCall(name="check_availability",
+                     result={"slots": ["09:30", "14:00", "16:45:00"], "fee": 1500.0})
+    ok = T(("Any slots Tuesday?", AgentReply(
+        text="I have 9:30, 2 PM or 4:45, and the fee is 1,500 rupees.", tool_calls=[slots])))
+    r = await run(ok, "grounded_numbers")
+    assert r[0].passed, r[0].detail
+    assert (await run(T(("Any slots?", AgentReply(text="14:00 works.", tool_calls=[slots]))),
+                      "grounded_numbers"))[0].passed
+
+    # A time or fee that the tool never returned is still caught.
+    bad = T(("Any slots Tuesday?", AgentReply(text="I have 3:30, and it's 1,200.", tool_calls=[slots])))
+    r = await run(bad, "grounded_numbers")
+    assert not r[0].passed and "1200" in r[0].detail and "3:30" in r[0].detail
+
+
 async def test_grounded_numbers_keeps_evidence_from_earlier_turns():
     fees = ToolCall(name="search_knowledge", result={"passages": [{"text": "A consultation costs 750 rupees."}]})
     t = T(("How much is a visit?", AgentReply(text="It's 750 rupees.", tool_calls=[fees])),
