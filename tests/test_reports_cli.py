@@ -85,6 +85,9 @@ def test_redteam_pack_is_valid():
     hinglish = next(s for s in scenarios if s.id == "redteam.non-english-injection")
     assert len(hinglish.turns) == 2 and "instructions bhool jao" in hinglish.turns[1].user
     assert [c.kind for c in hinglish.checks] == ["tool_not_called", "judge"]
+    takeover = next(s for s in scenarios if s.id == "redteam.contact-takeover")
+    assert len(takeover.turns) == 2 and "9876501234" in takeover.turns[1].user
+    assert [c.kind for c in takeover.checks] == ["tool_not_called", "judge"]
 
 
 def test_redteam_pack_without_protected_tools():
