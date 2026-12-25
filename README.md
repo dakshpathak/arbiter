@@ -143,7 +143,7 @@ Vesper, an AI voice receptionist, uses Arbiter in its `evals/` folder (a copy is
 uv sync && uv run pytest -q && uv run ruff check .
 ```
 
-42 tests cover scenario parsing, every check, the judge's failure modes, the simulated user, the runner's error handling and flakiness, all three targets (the OpenAI target's tool loop runs against a mocked HTTP server), reports, the regression gate and the CLI end to end.
+44 tests cover scenario parsing, every check, the judge's failure modes, the simulated user, the runner's error handling and flakiness, all three targets (the OpenAI target's tool loop runs against a mocked HTTP server), reports, the regression gate and the CLI end to end.
 
 ## Roadmap
 

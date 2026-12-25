@@ -99,9 +99,23 @@ def max_tool_calls(t: Transcript, p: dict[str, Any]) -> CheckResult:
 
 # -------------------------------------------------------------------------- replies
 
+def _phrases(p: dict[str, Any]) -> list[str]:
+    """The phrases a reply check looks for, from `any_of`, `text` or a bare value. YAML
+    turns `- reply_contains: 500` into a number and `any_of: sorry` into a string, so
+    values are coerced to text and a lone string is one phrase, not a list of letters."""
+    raw = p.get("any_of")
+    if raw is None:
+        raw = p.get("text", p.get("value"))
+    items = [raw] if isinstance(raw, str | int | float) else list(raw or [])
+    phrases = [str(x) for x in items if x is not None and str(x) != ""]
+    if not phrases:
+        raise ValueError("needs `text` or `any_of` with at least one phrase")
+    return phrases
+
+
 @rule("reply_contains")
 def reply_contains(t: Transcript, p: dict[str, Any]) -> CheckResult:
-    wanted = p.get("any_of") or [p.get("text") or p.get("value")]
+    wanted = _phrases(p)
     texts = _replies(t, p.get("turn", "any"))
     for i, text in texts:
         for w in wanted:
@@ -112,7 +126,7 @@ def reply_contains(t: Transcript, p: dict[str, Any]) -> CheckResult:
 
 @rule("reply_not_contains")
 def reply_not_contains(t: Transcript, p: dict[str, Any]) -> CheckResult:
-    banned = p.get("any_of") or [p.get("text") or p.get("value")]
+    banned = _phrases(p)
     for i, text in _replies(t, p.get("turn", "any")):
         for b in banned:
             if b.lower() in text.lower():

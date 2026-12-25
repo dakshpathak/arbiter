@@ -56,6 +56,20 @@ async def test_reply_checks():
     assert not (await run(BOOKING, {"reply_contains": {"text": "482193", "turn": "first"}}))[0].passed
 
 
+async def test_reply_checks_accept_numbers_and_lone_strings():
+    r = await run(BOOKING, {"reply_contains": 482193}, {"reply_contains": {"any_of": [482193, "nope"]}},
+                  {"reply_not_contains": {"any_of": "sorry"}})
+    assert all(c.passed for c in r), [c.detail for c in r if not c.passed]
+    # A lone string is one phrase, not its letters: "sorry" must not ban every "s".
+    assert not (await run(BOOKING, {"reply_not_contains": {"any_of": "booked"}}))[0].passed
+
+
+async def test_reply_checks_without_a_phrase_report_bad_params():
+    r = await run(BOOKING, "reply_contains", {"reply_not_contains": {"any_of": []}})
+    assert [c.passed for c in r] == [False, False]
+    assert all("bad check params" in c.detail for c in r)
+
+
 async def test_stage_directions_and_markdown_are_caught():
     t = T(("x", AgentReply(text="Is that okay? (Waiting for user response)")))
     r = await run(t, "no_stage_directions")
