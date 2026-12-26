@@ -60,6 +60,18 @@ async def test_simulated_user_drives_the_conversation():
     assert "It shipped" in sim.prompts[1]  # the simulator saw the agent's reply
 
 
+async def test_simulated_user_reads_string_flags_and_null_messages():
+    sim = FakeJudge('{"message": "where is order 1001?", "done": "false"}',
+                    '{"message": "and when does it arrive?", "done": "False"}',
+                    '{"message": null, "done": "true"}')
+    target = FakeTarget(lambda n: [AgentReply(text="It shipped"), AgentReply(text="Friday")])
+    s = Scenario(id="sim", simulate={"persona": "Priya", "goal": "order status", "max_turns": 5},
+                 checks=["no_errors"])
+    result = await run_suite([s], target, simulator=sim)
+    assert target.conversations[0].sent == ["where is order 1001?", "and when does it arrive?"]
+    assert result.scenarios[0].runs[0].passed
+
+
 async def test_simulated_scenario_without_model_errors_clearly():
     s = Scenario(id="sim", simulate={"persona": "p", "goal": "g"}, checks=["no_errors"])
     result = await run_suite([s], FakeTarget(lambda n: []))

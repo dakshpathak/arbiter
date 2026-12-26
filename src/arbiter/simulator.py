@@ -48,4 +48,13 @@ class SimulatedUser:
             data = extract_json(reply)
         except LLMError:
             return reply.strip().strip('"'), False  # model ignored JSON; use the text as-is
-        return str(data.get("message", "")).strip(), bool(data.get("done", False))
+        message = data.get("message")
+        return ("" if message is None else str(message).strip()), _as_bool(data.get("done"))
+
+
+def _as_bool(value: object) -> bool:
+    """Read a JSON flag the way the model meant it: small models often write "false" as a
+    string, and bool("false") would end the conversation after one turn."""
+    if isinstance(value, str):
+        return value.strip().lower() in ("true", "yes", "1")
+    return bool(value)
