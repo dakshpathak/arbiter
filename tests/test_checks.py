@@ -90,6 +90,16 @@ async def test_latency_handoff_turns_errors():
     assert (await run(err, {"no_errors": {"allow_tool_errors": True}}))[0].passed
 
 
+async def test_p95_latency_is_nearest_rank():
+    def calls(n):
+        return T(*[("x", AgentReply(text="ok", latency_ms=float(ms))) for ms in range(1, n + 1)])
+    # Nearest rank: the ceil(0.95 * n)-th fastest reply.
+    for n, want in [(1, 1), (10, 10), (20, 19), (30, 29), (70, 67)]:
+        r = (await run(calls(n), {"max_latency_ms": {"p95": want - 1}}))[0]
+        assert not r.passed and f"p95 {want} >" in r.detail, (n, r.detail)
+        assert (await run(calls(n), {"max_latency_ms": {"p95": want}}))[0].passed
+
+
 async def test_unknown_check_and_bad_params_fail_cleanly():
     r = await run(BOOKING, "telepathy", {"tool_called": {}}, {"reply_matches": {"pattern": "("}})
     assert [c.passed for c in r] == [False, False, False]

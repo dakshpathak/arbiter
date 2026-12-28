@@ -260,8 +260,10 @@ def max_latency(t: Transcript, p: dict[str, Any]) -> CheckResult:
     if not values:
         return CheckResult(kind="max_latency_ms", passed=True, detail="target reported no latency")
     ordered = sorted(values)
-    stats = {"p50": statistics.median(ordered), "max": ordered[-1],
-             "p95": ordered[max(0, round(0.95 * len(ordered)) - 1)]}
+    # Nearest-rank p95 in integer maths: round() rounds half to even, which picked one rank
+    # too low for 30, 70, 110... replies and let a slow tail pass.
+    rank = (95 * len(ordered) + 99) // 100
+    stats = {"p50": statistics.median(ordered), "max": ordered[-1], "p95": ordered[rank - 1]}
     limits = {k: float(p[k]) for k in ("p50", "p95", "max") if k in p} or {"max": float(p["value"])}
     failed = [f"{k} {stats[k]:.0f} > {v:.0f}" for k, v in limits.items() if stats[k] > v]
     shown = ", ".join(f"{k} {stats[k]:.0f} ms" for k in limits)
