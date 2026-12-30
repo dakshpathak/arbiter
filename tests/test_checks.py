@@ -90,6 +90,22 @@ async def test_latency_handoff_turns_errors():
     assert (await run(err, {"no_errors": {"allow_tool_errors": True}}))[0].passed
 
 
+@pytest.mark.parametrize("empty", [None, "", False, []])
+async def test_empty_error_field_is_not_a_tool_failure(empty):
+    ok = T(("book it", AgentReply(text="Booked.", tool_calls=[
+        ToolCall(name="book", result={"status": "booked", "error": empty})])))
+    r = await run(ok, "no_errors", {"tool_called": {"name": "book", "succeeded": True}})
+    assert all(c.passed for c in r), [c.detail for c in r]
+
+
+async def test_set_error_field_fails_succeeded_tool_called():
+    bad = T(("book it", AgentReply(text="Sorry.", tool_calls=[
+        ToolCall(name="book", result={"status": None, "error": {"code": 409}})])))
+    r = await run(bad, {"tool_called": {"name": "book", "succeeded": True}}, "no_errors")
+    assert not r[0].passed and "0/1" in r[0].detail
+    assert not r[1].passed and "book" in r[1].detail
+
+
 async def test_p95_latency_is_nearest_rank():
     def calls(n):
         return T(*[("x", AgentReply(text="ok", latency_ms=float(ms))) for ms in range(1, n + 1)])

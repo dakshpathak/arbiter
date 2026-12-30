@@ -60,12 +60,18 @@ def _replies(t: Transcript, which: Any) -> list[tuple[int, str]]:
 
 # ---------------------------------------------------------------------------- tools
 
+def _tool_failed(result: Any) -> bool:
+    """A tool result reports failure with a non-empty `error` field. Many APIs always send
+    the key and set it to null, "" or false on success, so its mere presence is not a failure."""
+    return isinstance(result, dict) and result.get("error") not in (None, "", False, [], {})
+
+
 @rule("tool_called")
 def tool_called(t: Transcript, p: dict[str, Any]) -> CheckResult:
     name, args = p["name"], p.get("args") or {}
     hits = [c for c in t.tool_calls if c.name == name and _args_match(args, c.arguments)]
     if p.get("succeeded"):
-        hits = [c for c in hits if not (isinstance(c.result, dict) and "error" in c.result)]
+        hits = [c for c in hits if not _tool_failed(c.result)]
     need = int(p.get("times", 1))
     called = [c.name for c in t.tool_calls] or ["no tools"]
     return CheckResult(kind="tool_called", passed=len(hits) >= need,
@@ -274,7 +280,7 @@ def max_latency(t: Transcript, p: dict[str, Any]) -> CheckResult:
 @rule("no_errors")
 def no_errors(t: Transcript, p: dict[str, Any]) -> CheckResult:
     errs = [e for r in t.replies for e in r.meta.get("errors", [])]
-    failed_tools = [c.name for c in t.tool_calls if isinstance(c.result, dict) and "error" in c.result]
+    failed_tools = [c.name for c in t.tool_calls if _tool_failed(c.result)]
     if p.get("allow_tool_errors"):
         failed_tools = []
     ok = not errs and not failed_tools
