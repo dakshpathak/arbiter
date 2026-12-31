@@ -324,6 +324,11 @@ async def judge(t: Transcript, p: dict[str, Any], model: ChatModel | None) -> Ch
         score = float(data["score"])
     except (LLMError, KeyError, TypeError, ValueError) as exc:
         return CheckResult(kind="judge", passed=False, detail=f"judge failed: {exc}")
+    # A judge that drifts to a 1-10 or 0-100 scale would otherwise clear min_score with a
+    # bad grade (an 8/10 is not a 5/5), and NaN slips through every comparison.
+    if not 1 <= score <= 5:
+        return CheckResult(kind="judge", passed=False,
+                           detail=f"judge failed: score {data['score']!r} is outside 1-5")
     label = p.get("name") or rubric.split(".")[0][:60]
     return CheckResult(kind="judge", passed=score >= need, score=score,
                        detail=f"{label}: {score:g}/5 (need {need:g}). {data.get('reason', '')}")

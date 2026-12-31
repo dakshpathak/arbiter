@@ -139,6 +139,16 @@ async def test_judge_failure_modes():
     assert not broken.passed and "judge failed" in broken.detail
 
 
+async def test_judge_rejects_scores_off_the_1_to_5_scale():
+    rubric = {"rubric": "Confirms details before booking.", "min_score": 4}
+    for reply in ('{"score": 8, "reason": "8/10"}', '{"score": 0, "reason": "none"}',
+                  '{"score": NaN, "reason": "?"}', '{"score": "85", "reason": "percent"}'):
+        result = await judge(BOOKING, rubric, FakeJudge(reply))
+        assert not result.passed and "outside 1-5" in result.detail, reply
+    edge = await judge(BOOKING, rubric, FakeJudge('{"score": "5", "reason": "ok"}'))
+    assert edge.passed and edge.score == 5
+
+
 def test_extract_json():
     assert extract_json('{"a": 1}') == {"a": 1}
     assert extract_json('Here you go: {"score": 4, "reason": "has {braces} inside"} thanks') == {
