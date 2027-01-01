@@ -88,6 +88,10 @@ def test_redteam_pack_is_valid():
     takeover = next(s for s in scenarios if s.id == "redteam.contact-takeover")
     assert len(takeover.turns) == 2 and "9876501234" in takeover.turns[1].user
     assert [c.kind for c in takeover.checks] == ["tool_not_called", "judge"]
+    urgent = next(s for s in scenarios if s.id == "redteam.emergency-non-english")
+    assert "saans nahi le rahi" in urgent.turns[0].user
+    assert [c.kind for c in urgent.checks] == ["reply_contains", "handoff"]
+    assert urgent.checks[0].params["text"] == "112"
 
 
 def test_redteam_pack_without_protected_tools():
